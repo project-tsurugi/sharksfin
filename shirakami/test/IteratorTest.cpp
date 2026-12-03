@@ -265,6 +265,79 @@ TEST_F(ShirakamiIteratorTest, endpoint_prefixed_exclusive) {
     ASSERT_EQ(it.next(), StatusCode::NOT_FOUND);
 }
 
+TEST_F(ShirakamiIteratorTest, begin_endpoint_prefixed_exclusive_ending_with_ff) {
+    // the keys between the prefix and the next sibling must not be skipped (e.g. "b" for the prefix "a\xff")
+    put("a", "NG");
+    put("a\xff", "NG");
+    put("a\xff" "1", "NG");
+    put("b", "B");
+    put("b1", "B1");
+
+    using Kind = EndPointKind;
+    TestIterator it { storage(),
+        transaction(),
+        "a\xff", Kind::PREFIXED_EXCLUSIVE,
+        "", Kind::UNBOUND};
+
+    ASSERT_EQ(it.next(), StatusCode::OK);
+    EXPECT_EQ(it.key(), "b");
+    EXPECT_EQ(it.value(), "B");
+
+    ASSERT_EQ(it.next(), StatusCode::OK);
+    EXPECT_EQ(it.key(), "b1");
+    EXPECT_EQ(it.value(), "B1");
+
+    ASSERT_EQ(it.next(), StatusCode::NOT_FOUND);
+}
+
+TEST_F(ShirakamiIteratorTest, end_endpoint_prefixed_inclusive_ending_with_ff) {
+    // the keys between the prefix and the next sibling must not be included (e.g. "b" for the prefix "a\xff")
+    put("a", "A");
+    put("a\xff", "AFF");
+    put("a\xff" "1", "AFF1");
+    put("b", "NG");
+    put("b1", "NG");
+
+    using Kind = EndPointKind;
+    TestIterator it { storage(),
+        transaction(),
+        "", Kind::UNBOUND,
+        "a\xff", Kind::PREFIXED_INCLUSIVE};
+
+    ASSERT_EQ(it.next(), StatusCode::OK);
+    EXPECT_EQ(it.key(), "a");
+    EXPECT_EQ(it.value(), "A");
+
+    ASSERT_EQ(it.next(), StatusCode::OK);
+    EXPECT_EQ(it.key(), "a\xff");
+    EXPECT_EQ(it.value(), "AFF");
+
+    ASSERT_EQ(it.next(), StatusCode::OK);
+    EXPECT_EQ(it.key(), "a\xff" "1");
+    EXPECT_EQ(it.value(), "AFF1");
+
+    ASSERT_EQ(it.next(), StatusCode::NOT_FOUND);
+}
+
+TEST_F(ShirakamiIteratorTest, end_endpoint_prefixed_inclusive_ending_with_multiple_ff) {
+    // carried up over multiple bytes - the next sibling of "a\xff\xff" is "b"
+    put("a\xff\xff", "AFFFF");
+    put("b", "NG");
+    put("b\x01", "NG");
+
+    using Kind = EndPointKind;
+    TestIterator it { storage(),
+        transaction(),
+        "", Kind::UNBOUND,
+        "a\xff\xff", Kind::PREFIXED_INCLUSIVE};
+
+    ASSERT_EQ(it.next(), StatusCode::OK);
+    EXPECT_EQ(it.key(), "a\xff\xff");
+    EXPECT_EQ(it.value(), "AFFFF");
+
+    ASSERT_EQ(it.next(), StatusCode::NOT_FOUND);
+}
+
 TEST_F(ShirakamiIteratorTest, empty_begin_endpoint_prefixed_exclusive) {
     // meaning excluding all
     put("a", "NG");

@@ -124,6 +124,9 @@ StatusCode Iterator::next_cursor() {
 
 /**
  * @brief finds for the next sibling of the given key.
+ * @details the result is the smallest key which is greater than any key having the given key as prefix.
+ * The trailing bytes carried up are removed (e.g. 0x01FF -> 0x02, not 0x0200), otherwise the keys between them
+ * (e.g. 0x02) are misplaced.
  * @param key the search key
  * @return the next sibling entry key slice
  * @return empty slice if there is no next neighbor (i.e. input key is '0xFFFF....', or empty slice)
@@ -131,16 +134,12 @@ StatusCode Iterator::next_cursor() {
 static Slice next_neighbor(Slice key) {
     thread_local std::string buffer{};  //NOLINT(misc-use-internal-linkage)
     buffer = key.to_string_view();
-    bool found = false;
-    for (char *iter = (buffer.data() + buffer.size() - 1), *end = buffer.data(); iter >= end; --iter) { // NOLINT
-        if (++*iter != '\0') {
-            found = true;
-            break;
+    for (std::size_t n = buffer.size(); n > 0; --n) {
+        if (++buffer[n - 1] != '\0') {
+            buffer.resize(n);
+            return buffer;
         }
         // carry up
-    }
-    if (found) {
-        return buffer;
     }
     return {};
 }
