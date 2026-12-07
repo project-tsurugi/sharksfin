@@ -96,6 +96,13 @@ void fin(bool force_shut_down_cpr = true);
 
 Status create_storage(std::string_view key, ::shirakami::Storage& storage, ::shirakami::storage_option options = {});
 
+Status create_storage(
+    Token token,
+    std::string_view key,
+    ::shirakami::Storage& storage,
+    ::shirakami::storage_option options = {}
+);
+
 Status get_storage(std::string_view key, ::shirakami::Storage& storage);
 
 Status list_storage(std::vector<std::string>& out);

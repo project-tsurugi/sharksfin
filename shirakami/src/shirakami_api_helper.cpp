@@ -147,6 +147,19 @@ Status create_storage(std::string_view key, ::shirakami::Storage& storage, ::shi
     return rc;
 }
 
+Status create_storage(
+    Token token,
+    std::string_view key,
+    ::shirakami::Storage& storage,
+    ::shirakami::storage_option options  //NOLINT
+) {
+    log_entry << "token:" << token << binstring(key) << " storage_id:" << options.id();
+    auto rc = details::sanitize_rc(::shirakami::create_storage(token, key, storage, options));
+    log_rc(rc);
+    log_exit << "rc:" << rc << " storage:" << storage;
+    return rc;
+}
+
 Status get_storage(std::string_view key, ::shirakami::Storage& storage) {
     log_entry << binstring(key);
     auto rc = details::sanitize_rc(::shirakami::get_storage(key, storage));

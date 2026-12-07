@@ -113,11 +113,14 @@ StatusCode storage_create(
     if (is_strand(handle)) return StatusCode::ERR_INVALID_ARGUMENT;
     auto tx = unwrap(handle);
     if (! tx->active()) return StatusCode::ERR_INACTIVE_TRANSACTION;
-    (void) handle;
-    (void) key;
-    (void) options;
-    (void) result;
-    return StatusCode::ERR_NOT_IMPLEMENTED;
+    auto db = tx->owner();
+    std::unique_ptr<shirakami::Storage> stg{};
+    auto rc = db->create_storage(key, options, stg, tx);
+    if (rc != StatusCode::OK) {
+        return rc;
+    }
+    *result = wrap(stg.release());
+    return StatusCode::OK;
 }
 
 StatusCode storage_get(

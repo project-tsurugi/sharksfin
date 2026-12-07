@@ -237,6 +237,81 @@ TEST_F(ShirakamiApiTest, storage_create_exists) {
     EXPECT_EQ(database_close(db), StatusCode::OK);
 }
 
+TEST_F(ShirakamiApiTest, storage_create_tx) {
+    DatabaseOptions options;
+    options.attribute(KEY_LOCATION, path());
+
+    DatabaseHandle db;
+    ASSERT_EQ(database_open(options, nullptr, &db), StatusCode::OK);
+    HandleHolder dbh { db };
+
+    struct S {
+        static TransactionOperation f1(TransactionHandle tx, void*) {
+            StorageHandle st;
+            if (auto s = storage_create(tx, TESTING, {}, &st); s != StatusCode::OK) {
+                return TransactionOperation::ERROR;
+            }
+            HandleHolder sth { st };
+            if (content_put(tx, st, "a", "A") != StatusCode::OK) {
+                return TransactionOperation::ERROR;
+            }
+            return TransactionOperation::COMMIT;
+        }
+        static TransactionOperation f2(TransactionHandle tx, void*) {
+            DatabaseHandle borrowed;
+            if (auto s = transaction_borrow_owner(tx, &borrowed); s != StatusCode::OK) {
+                return TransactionOperation::ERROR;
+            }
+            StorageHandle st;
+            if (auto s = storage_get(borrowed, TESTING, &st); s != StatusCode::OK) {
+                return TransactionOperation::ERROR;
+            }
+            HandleHolder sth { st };
+            Slice s;
+            if (content_get(tx, st, "a", &s) != StatusCode::OK) {
+                return TransactionOperation::ERROR;
+            }
+            if (s != "A") {
+                return TransactionOperation::ERROR;
+            }
+            return TransactionOperation::COMMIT;
+        }
+    };
+    EXPECT_EQ(transaction_exec(db, {}, &S::f1), StatusCode::OK);
+    EXPECT_EQ(transaction_exec(db, {}, &S::f2), StatusCode::OK);
+    EXPECT_EQ(database_close(db), StatusCode::OK);
+}
+
+TEST_F(ShirakamiApiTest, storage_create_tx_exists) {
+    DatabaseOptions options;
+    options.attribute(KEY_LOCATION, path());
+
+    DatabaseHandle db;
+    ASSERT_EQ(database_open(options, nullptr, &db), StatusCode::OK);
+    HandleHolder dbh { db };
+
+    struct S {
+        static TransactionOperation f(TransactionHandle tx, void*) {
+            StorageHandle st = nullptr;
+            if (auto s = storage_create(tx, TESTING, {}, &st); s != StatusCode::OK) {
+                return TransactionOperation::ERROR;
+            }
+            HandleHolder sth { st };
+            StorageHandle s2 = nullptr;
+            if (auto s = storage_create(tx, TESTING, {}, &s2); s != StatusCode::OK) {
+                if (s == StatusCode::ALREADY_EXISTS) {
+                    return TransactionOperation::COMMIT;
+                }
+                return TransactionOperation::ERROR;
+            }
+            HandleHolder stc2 { s2 };
+            return TransactionOperation::ERROR;
+        }
+    };
+    EXPECT_EQ(transaction_exec(db, {}, &S::f), StatusCode::OK);
+    EXPECT_EQ(database_close(db), StatusCode::OK);
+}
+
 TEST_F(ShirakamiApiTest, storage_get) {
     DatabaseOptions options;
     options.attribute(KEY_LOCATION, path());

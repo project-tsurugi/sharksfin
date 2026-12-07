@@ -93,11 +93,17 @@ public:
      * @param key the storage key
      * @param options storage options
      * @param result [out] non empty pointer if the storage was successfully created (valid only when StatusCode::OK is returned)
+     * @param tx the transaction to create the storage, or nullptr to create it non-transactionally
      * @return StatusCode::OK when storage is successfully created
      * @return StatusCode::ALREADY_EXISTS if the storage space with the key already exists
      * @return otherwise
      */
-    StatusCode create_storage(Slice key, StorageOptions const& options, std::unique_ptr<Storage>& result);
+    StatusCode create_storage(
+        Slice key,
+        StorageOptions const& options,
+        std::unique_ptr<Storage>& result,
+        Transaction* tx = nullptr
+    );
 
     /**
      * @brief returns a storage space.

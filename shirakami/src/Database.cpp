@@ -88,7 +88,12 @@ StatusCode Database::create_storage(Slice key, std::unique_ptr<Storage>& result)
     return create_storage(key, {}, result);
 }
 
-StatusCode Database::create_storage(Slice key, StorageOptions const& options, std::unique_ptr<Storage>& result) {
+StatusCode Database::create_storage(
+    Slice key,
+    StorageOptions const& options,
+    std::unique_ptr<Storage>& result,
+    Transaction* tx
+) {
     if (! active_) ABORT();
     std::unique_ptr<Storage> stg{};
     if (get_storage(key, stg) == StatusCode::OK) {
@@ -104,7 +109,9 @@ StatusCode Database::create_storage(Slice key, StorageOptions const& options, st
     opts.id(options.storage_id());
     opts.payload(options.payload());
     ::shirakami::Storage handle{};
-    if (auto rc = resolve(api::create_storage(key.to_string_view(), handle, opts)); rc != StatusCode::OK) {
+    auto res = tx != nullptr ? api::create_storage(tx->native_handle(), key.to_string_view(), handle, opts)
+                             : api::create_storage(key.to_string_view(), handle, opts);
+    if (auto rc = resolve(res); rc != StatusCode::OK) {
         if(rc == StatusCode::ALREADY_EXISTS) {
             // possibly storage_id already exists
             return rc;
