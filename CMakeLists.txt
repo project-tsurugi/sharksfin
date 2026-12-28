@@ -50,17 +50,25 @@ find_package(Doxygen)
 find_package(Threads REQUIRED)
 find_package(Boost 1.65
         COMPONENTS filesystem
-        OPTIONAL_COMPONENTS stacktrace_backtrace stacktrace_basic
         REQUIRED
         )
-if(Boost_STACKTRACE_BACKTRACE_FOUND
+
+# Boost.Stacktrace is used as header-only, and its libraries are not linked.
+# With libbacktrace, stacktraces are printed with source locations,
+# but only Boost 1.81 or later can share one symbolization state in the process
+# (BOOST_STACKTRACE_BACKTRACE_FORCE_STATIC): older ones keep a state for each thread and never release it.
+# The header of Boost warns that sharing the state may crash (GCC bug 87653), but it was fixed by GCC 9.
+# NOTE: this condition must be the same as that of takatori, because both are loaded into the same process.
+find_package(libbacktrace)
+if(libbacktrace_FOUND
+   AND Boost_VERSION_STRING VERSION_GREATER_EQUAL "1.81.0"
    AND (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang"))
-    set(boost_stacktrace_component stacktrace_backtrace)
-elseif(Boost_STACKTRACE_BASIC_FOUND)
-    set(boost_stacktrace_component stacktrace_basic)
+    set(stacktrace_backend backtrace)
 else()
-    message(FATAL_ERROR "No usable Boost stacktrace component")
+    set(stacktrace_backend basic)
 endif()
+message(STATUS "stacktrace backend: ${stacktrace_backend}")
+
 find_package(glog)
 find_package(numa)
 if(BUILD_SHIRAKAMI)

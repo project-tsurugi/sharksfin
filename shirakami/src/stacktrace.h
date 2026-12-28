@@ -11,4 +11,6 @@
 
 #endif
 
+// NOTE: stacktrace.hpp of older Boost (e.g. 1.74) does not include the definitions in frame.hpp
+#include <boost/stacktrace/frame.hpp>
 #include <boost/stacktrace/stacktrace.hpp>
