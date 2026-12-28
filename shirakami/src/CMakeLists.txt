@@ -16,10 +16,6 @@ set_target_properties(shirakami
                 LIBRARY_OUTPUT_NAME "sharksfin-shirakami"
         )
 
-target_compile_definitions(shirakami
-        PUBLIC BOOST_STACKTRACE_USE_BACKTRACE
-        )
-
 target_include_directories(shirakami
         PRIVATE .
         )
@@ -30,9 +26,20 @@ target_link_libraries(shirakami
         PRIVATE glog::glog
         PRIVATE shirakami-shirakami
         PUBLIC Boost::boost
-        PUBLIC Boost::${boost_stacktrace_component}
         PUBLIC ${CMAKE_DL_LIBS}
         )
+
+if(stacktrace_backend STREQUAL "backtrace")
+    # NOTE: link by the name, as libbacktrace is in the compiler's implicit link directories (see Findlibbacktrace.cmake)
+    target_link_libraries(shirakami
+            PUBLIC backtrace
+            )
+    # NOTE: every module using Boost.Stacktrace in a process must agree on these definitions
+    target_compile_definitions(shirakami
+            PUBLIC BOOST_STACKTRACE_USE_BACKTRACE
+            PUBLIC BOOST_STACKTRACE_BACKTRACE_FORCE_STATIC
+            )
+endif()
 
 set_compile_options(shirakami)
 
